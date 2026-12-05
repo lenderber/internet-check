@@ -11,12 +11,12 @@
 <body><main>
 <header><h1>Диагностика интернета</h1><p class="muted">Проверьте HTTPS-отклик шести сайтов и четыре публичных DNS одним нажатием. Тест также попробует определить текущий DNS. Результаты можно сохранить в TXT.</p>
 <div class="actions"><button id="start" class="primary">Запустить проверку</button><button id="save" disabled>Скачать TXT</button></div>
-<p class="muted">Для определения текущего DNS тест обращается к bash.ws и, при необходимости, dnsleak.dev. Эти сервисы видят ваш публичный IP.</p>
+<p class="muted">Для определения текущего DNS тест обращается к dnscheck.tools, при необходимости к bash.ws и dnsleak.dev. Эти сервисы видят ваш публичный IP.</p>
 <p id="status" role="status">Готово к запуску</p><progress id="progress" value="0" aria-label="Ход проверки"></progress></header>
 <section><h2>Вывод</h2><p id="verdict" aria-live="polite">Появится после проверки.</p></section>
 <section><h2>HTTPS-отклик</h2><p id="node-note" class="muted">Для каждого узла показаны три попытки и медианное время запроса. Если браузер скрывает HTTP-статус, тест учитывает только факт ответа. Для YouTube и Rutube проверяются главные страницы.</p><ul class="rows" id="rows" aria-describedby="node-note"></ul></section>
 <section><h2>Текущий DNS</h2><p id="resolver-note" class="muted">Результат показывает адреса резолверов, чьи запросы дошли до сервиса проверки. Адрес в настройках устройства или роутера может отличаться.</p><p id="resolver-status" role="status">Ожидает запуска.</p><ul class="rows" id="resolver-rows"></ul>
-<p id="resolver-alternatives" hidden>Дополнительная проверка доступна по двум ссылкам. <a href="https://dnscheck.tools/" target="_blank" rel="noopener noreferrer">обнаружить резолверы через dnscheck.tools</a> или <a href="https://1.1.1.1/help" target="_blank" rel="noopener noreferrer">проверить использование Cloudflare 1.1.1.1</a>.</p></section>
+</section>
 <section><h2>Публичные DNS</h2><p id="dns-note" class="muted">Google, Cloudflare, Quad9 и Яндекс получают одинаковый запрос записи A для example.com. Время включает весь запрос через HTTPS.</p><ul class="rows" id="dns-rows" aria-describedby="dns-note"></ul></section>
 <section><details><summary>Журнал запросов</summary><pre id="log">Результаты появятся после запуска.</pre></details></section>
 <footer class="muted">Отчёт формируется в этой вкладке. Сайт его не отправляет. Тестовые узлы видят IP, с которого приходят запросы.</footer>
@@ -223,6 +223,46 @@ async function resolveNames(hosts) {
     referrerPolicy:'no-referrer', signal:AbortSignal.timeout(2500),
   })));
 }
+function detectWithDnscheck() {
+  const id = crypto.getRandomValues(new Uint32Array(1))[0].toString(16);
+  const hosts = ['a', 'b', 'c', 'd'].map(label => `${label}.${id}-nxdomain.test.dnscheck.tools`);
+  const queries = new Set(hosts);
+  return new Promise((resolve, reject) => {
+    const socket = new WebSocket(`wss://ws.dnscheck.tools/watch/${id}`);
+    const observed = new Map();
+    let finished = false;
+    const timer = setTimeout(finish, 5500);
+    function finish() {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      if (socket.readyState < WebSocket.CLOSING) socket.close();
+      if (!observed.size) {
+        reject(new Error('dnscheck.tools не вернул данные о резолвере'));
+        return;
+      }
+      resolve(new Map(Array.from(observed, ([ip,names]) => [
+        ip, `Замечен в ${names.size} из ${hosts.length} тестовых запросов`,
+      ])));
+    }
+    socket.addEventListener('open', () => { void resolveNames(hosts); });
+    socket.addEventListener('message', ({data}) => {
+      let reply;
+      try {
+        reply = JSON.parse(data);
+      } catch {
+        return;
+      }
+      const name = reply?.qname?.replace?.(/\.$/, '').toLowerCase();
+      const ip = reply?.remoteIp;
+      if (!queries.has(name) || typeof ip !== 'string' || !/^[a-f0-9:.]+$/i.test(ip)) return;
+      if (!observed.has(ip)) observed.set(ip, new Set());
+      observed.get(ip).add(name);
+    });
+    socket.addEventListener('error', finish);
+    socket.addEventListener('close', finish);
+  });
+}
 async function detectWithBash() {
   const id = String(crypto.getRandomValues(new Uint32Array(1))[0] % 9000000 + 1000000);
   await resolveNames(Array.from({length:8}, (_,index) => `${index+1}.${id}.bash.ws`));
@@ -243,33 +283,42 @@ async function detectWithDnsleak() {
 async function checkCurrentResolver() {
   const status = byId('resolver-status');
   const rows = byId('resolver-rows');
-  const alternatives = byId('resolver-alternatives');
-  alternatives.hidden = true;
   status.textContent = 'Определяем резолверы…';
   rows.replaceChildren();
   resolverReport = '';
   const start = performance.now();
   try {
-    let source = 'bash.ws';
-    let seen = await detectWithBash().catch(() => new Map());
-    if (!seen.size) {
-      source = 'dnsleak.dev';
-      status.textContent = 'Пробуем резервный DNS-наблюдатель…';
-      seen = await detectWithDnsleak();
+    let seen = new Map();
+    let source;
+    const attempts = [];
+    for (const [name,detect] of [
+      ['dnscheck.tools', detectWithDnscheck],
+      ['bash.ws', detectWithBash],
+      ['dnsleak.dev', detectWithDnsleak],
+    ]) {
+      status.textContent = `Ждём ответ от ${name}…`;
+      try {
+        seen = await detect();
+        attempts.push(`${name}: ${seen.size ? 'получены данные' : 'резолвер не обнаружен'}`);
+      } catch (error) {
+        attempts.push(`${name}: ${error.message}`);
+      }
+      if (seen.size) {
+        source = name;
+        break;
+      }
     }
     for (const [ip,name] of seen) {
       const row = document.createElement('li');
-      row.textContent = `${name} · ${ip}`;
+      row.textContent = `${ip} · ${name}`;
       rows.append(row);
     }
     status.textContent = seen.size
       ? `Наблюдатель ${source} · адресов: ${seen.size} · весь тест: ${Math.round(performance.now()-start)} мс.`
-      : 'Наблюдатель не обнаружил резолвер.';
-    alternatives.hidden = seen.size > 0;
-    resolverReport = [status.textContent, ...Array.from(seen, ([ip,name]) => `${name} · ${ip}`)].join('\n');
+      : 'Сервисы проверки не вернули данные о текущем DNS.';
+    resolverReport = [status.textContent, ...attempts, ...Array.from(seen, ([ip,name]) => `${ip} · ${name}`)].join('\n');
   } catch (error) {
     status.textContent = `Текущий DNS определить не удалось (${error.message}).`;
-    alternatives.hidden = false;
     resolverReport = status.textContent;
   }
 }
