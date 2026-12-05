@@ -2,7 +2,7 @@
 <html lang="ru"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta name="description" content="Проверка Cloudflare, GitHub, Госуслуг, Яндекса, YouTube и Rutube, публичных DNS и скорости скачивания с Cloudflare. Отчёт в TXT.">
+<meta name="description" content="HTTPS-отклик и замеры скачивания для Cloudflare, GitHub, Госуслуг, Яндекса, YouTube и Rutube. Определение текущего DNS, проверка публичных DNS и отчёт в TXT.">
 <title>Диагностика интернета</title>
 <style>
 :root{color-scheme:dark;font:16px/1.55 system-ui,sans-serif;background:#101823;color:#f0f5fa;--muted:#a9bacb;--line:#34475b;--accent:#8af0ce}
@@ -11,12 +11,12 @@
 <body><main>
 <header><h1>Диагностика интернета</h1><p class="muted">Сравните HTTPS-отклик Cloudflare, GitHub, Госуслуг, Яндекса, YouTube и Rutube. Проверьте публичные DNS и сохраните результаты в TXT.</p>
 <div class="actions"><button id="start" class="primary">Запустить проверку</button><button id="save" disabled>Скачать TXT</button></div>
-<p><label><input id="include-speed" type="checkbox"> Измерить скорость скачивания с Cloudflare (2 МБ)</label></p>
+<p><label><input id="include-speed" type="checkbox"> Проверить скорость скачивания до каждого узла</label></p>
 <p id="status" role="status">Готово к запуску</p><progress id="progress" value="0" aria-label="Ход проверки"></progress></header>
 <section><h2>Вывод</h2><p id="verdict" aria-live="polite">Появится после проверки.</p></section>
 <section><h2>Время отклика</h2><p id="node-note" class="muted">Время HTTPS-отклика указано в миллисекундах. Для сайтов, которые скрывают ответ от сторонних страниц, тест фиксирует факт ответа, даже если его HTTP-статус недоступен. Проверка YouTube и Rutube касается главных страниц.</p><ul class="rows" id="rows" aria-describedby="node-note"></ul></section>
-<section><h2>Скорость скачивания</h2><p id="speed-result" role="status">Дополнительный тест с Cloudflare.</p><p id="speed-note" class="muted">Cloudflare предоставляет файл известного размера. Для остальных узлов в этом тесте доступно время отклика. Скорость до Cloudflare оценивается по всему запросу и зависит от маршрута до этого сервера.</p></section>
-<section><h2>Текущий DNS</h2><p id="resolver-note" class="muted">По кнопке браузер запрашивает одноразовые имена у dnsleak.dev. Сервис видит публичный IP и адреса резолверов, которые дошли до его DNS-сервера, и хранит результат до 10 минут. Адрес, заданный в настройках устройства или роутера, может отличаться.</p><button id="resolver-start">Определить текущий DNS</button><p id="resolver-status" role="status">Готово к запуску.</p><ul class="rows" id="resolver-rows"></ul><a href="https://dnsleak.dev/" target="_blank" rel="noopener noreferrer">Открыть проверку на dnsleak.dev</a></section>
+<section><h2>Скорость скачивания</h2><p id="speed-note" class="muted">Для Cloudflare скачивается тестовый файл 2 МБ. Для остальных узлов измеряется передача ответа тестового URL. Значение появляется, если браузер раскрывает длительность и объём передачи и ответ содержит не менее 32 КиБ. Результаты зависят от размера ответа и пути до узла.</p><p id="speed-result" role="status">Включите замер перед запуском.</p><ul class="rows" id="speed-rows" aria-describedby="speed-note"></ul></section>
+<section><h2>Текущий DNS</h2><p id="resolver-note" class="muted">По кнопке браузер запрашивает одноразовые имена у bash.ws и, при необходимости, dnsleak.dev. Эти сервисы видят публичный IP и адреса резолверов. Показанный адрес принадлежит резолверу, чей запрос дошёл до сервиса. Адрес в настройках устройства или роутера может отличаться.</p><button id="resolver-start">Определить текущий DNS</button><p id="resolver-status" role="status">Готово к запуску.</p><ul class="rows" id="resolver-rows"></ul><a style="color:var(--accent)" href="https://dnsleak.dev/" target="_blank" rel="noopener noreferrer">Открыть проверку на dnsleak.dev</a><details><summary>Посмотреть настройки DNS на устройстве</summary><p>macOS: <code>scutil --dns</code>. Windows PowerShell: <code>Get-DnsClientServerAddress</code>. Linux с systemd-resolved: <code>resolvectl status</code>. Команды показывают настройки системы. Защищённый DNS браузера можно проверить в его настройках.</p></details></section>
 <section><h2>Публичные DNS</h2><p id="dns-note" class="muted">Google (8.8.8.8), Cloudflare, Quad9 и Яндекс получают один и тот же запрос для example.com через DNS-over-HTTPS. Время включает весь HTTPS-запрос.</p><ul class="rows" id="dns-rows" aria-describedby="dns-note"></ul></section>
 <section><details><summary>Журнал запросов и ответов</summary><pre id="log">Здесь появятся результаты запросов.</pre></details></section>
 <footer class="muted">Журнал формируется в этой вкладке. Приложение не отправляет отчёт и не ведёт статистику. Тестовые узлы получают обычные HTTPS-запросы и видят исходный IP. Проверка не видит состояние PPPoE, сетевые маршруты и пакеты ICMP.</footer>
@@ -40,21 +40,26 @@ const allProbes = [...probes, ...dnsProbes];
 const rounds = 3;
 const deadline = 4500;
 const downloadBytes = 2000000;
-const downloadProbe = {id:'speed', label:'Cloudflare · скачивание', url:`https://speed.cloudflare.com/__down?bytes=${downloadBytes}`, body:'download'};
+const speedProbes = probes.map(probe => ({
+  ...probe, id:`speed-${probe.id}`, label:`${probe.label} · скачивание`,
+  body:probe.id === 'cf' ? 'download' : 'resource-speed',
+  url:probe.id === 'cf' ? `https://speed.cloudflare.com/__down?bytes=${downloadBytes}` : probe.url,
+}));
 const byId = id => document.getElementById(id);
 let results = [];
 let started;
 let finished;
 let resolverReport = '';
 const cells = new Map();
-for (const probe of allProbes) {
+for (const probe of [...allProbes, ...speedProbes]) {
   const row = document.createElement('li');
   const label = document.createElement('strong');
   const value = document.createElement('span');
   label.textContent = probe.label;
   value.textContent = 'Ожидает запуска';
   row.append(label, value);
-  byId(dnsProbes.includes(probe) ? 'dns-rows' : 'rows').append(row);
+  const list = speedProbes.includes(probe) ? 'speed-rows' : dnsProbes.includes(probe) ? 'dns-rows' : 'rows';
+  byId(list).append(row);
   cells.set(probe.id, value);
 }
 byId('progress').max = allProbes.length * rounds;
@@ -76,7 +81,7 @@ async function measure(probe, attempt) {
   const controller = new AbortController();
   const time = new Date();
   const start = performance.now();
-  const timeout = probe.body === 'download' ? 12000 : deadline;
+  const timeout = ['download','resource-speed'].includes(probe.body) ? 12000 : deadline;
   const timer = setTimeout(() => controller.abort(), timeout);
   const entry = {id:probe.id, label:probe.label, attempt, url:url.href, time, ok:false, headers:[]};
   try {
@@ -102,6 +107,20 @@ async function measure(probe, attempt) {
       entry.body = `Получено байт: ${byteLength}`;
       if (!entry.ok) entry.error = `Ожидалось байт: ${downloadBytes}`;
       else entry.speed = byteLength * 8 / Math.max(1, performance.now() - start) / 1000;
+    } else if (probe.body === 'resource-speed') {
+      if (!entry.opaque) await response.arrayBuffer();
+      const timing = await transferTiming(url.href, controller.signal);
+      const bytes = timing?.encodedBodySize || 0;
+      const duration = timing?.responseStart > 0 ? timing.responseEnd - timing.responseStart : 0;
+      if (bytes >= 32768 && duration > 0 && timing.transferSize > 0) {
+        entry.ok = true;
+        entry.speed = bytes * 8 / duration / 1000;
+        entry.body = `Передано байт: ${bytes} · передача: ${duration.toFixed(1)} мс`;
+      } else {
+        entry.error = bytes > 0 && bytes < 32768
+          ? 'Ответ слишком мал для замера скорости'
+          : 'Браузер не раскрыл данные о передаче или ответ взят из кеша';
+      }
     } else if (probe.body === 'dns') {
       const answer = await response.json();
       entry.body = JSON.stringify(answer, null, 2);
@@ -135,6 +154,13 @@ async function measure(probe, attempt) {
   }
   return entry;
 }
+async function transferTiming(url, signal) {
+  for (let attempt = 0; attempt < 12 && !signal.aborted; attempt++) {
+    const entry = performance.getEntriesByName(url, 'resource').at(-1);
+    if (entry) return entry;
+    await new Promise(resolve => setTimeout(resolve, 150));
+  }
+}
 
 function stats(id) {
   const attempts = results.filter(result => result.id === id);
@@ -160,7 +186,7 @@ function diagnosis() {
 }
 function formatEntry(entry) {
   return [
-    `[${entry.time.toISOString()}] ${entry.label} · попытка ${entry.attempt}/${entry.id === 'speed' ? 1 : rounds}`,
+    `[${entry.time.toISOString()}] ${entry.label} · попытка ${entry.attempt}/${entry.id.startsWith('speed-') ? 1 : rounds}`,
     `GET ${entry.url}`,
     `Результат: ${entry.status || 'ответ не получен'} · ${entry.ms} мс`,
     ...entry.headers.map(([key,value]) => `  ${key}: ${value}`),
@@ -173,7 +199,10 @@ function record(entry) {
   results.push(entry);
   const {ok,total,median} = stats(entry.id);
   const cell = cells.get(entry.id);
-  if (cell) {
+  if (entry.id.startsWith('speed-')) {
+    cell.textContent = entry.ok ? `${entry.speed.toFixed(2)} Мбит/с` : entry.error || entry.status;
+    cell.className = entry.ok ? 'ok' : 'warn';
+  } else {
     const label = probes.some(probe => probe.id === entry.id && probe.opaque) ? 'ответов' : 'успешно';
     cell.textContent = `${ok}/${total} ${label}${ok ? ` · медиана ${median} мс` : ''}`;
     cell.className = ok === total ? 'ok' : 'warn';
@@ -188,13 +217,13 @@ byId('start').addEventListener('click', async () => {
   byId('start').disabled = true;
   byId('save').disabled = true;
   byId('progress').value = 0;
-  byId('progress').max = allProbes.length * rounds + Number(includeSpeed);
+  byId('progress').max = allProbes.length * rounds + (includeSpeed ? speedProbes.length : 0);
   byId('speed-result').textContent = includeSpeed ? 'Ожидает окончания проверки отклика…' : 'Замер скорости не выбран.';
   byId('status').textContent = 'Выполняется проверка…';
   byId('verdict').textContent = 'Выполняется проверка…';
   byId('log').textContent = '';
-  for (const cell of cells.values()) {
-    cell.textContent = 'Проверяется…';
+  for (const [id,cell] of cells) {
+    cell.textContent = !includeSpeed && id.startsWith('speed-') ? 'Замер не выбран' : 'Ожидает проверки…';
     cell.className = '';
   }
   results = [];
@@ -205,12 +234,12 @@ byId('start').addEventListener('click', async () => {
     }
     byId('verdict').textContent = diagnosis();
     if (includeSpeed) {
-      byId('speed-result').textContent = 'Скачиваем 2 МБ с Cloudflare…';
-      const entry = await measure(downloadProbe, 1);
-      record(entry);
-      byId('speed-result').textContent = entry.ok
-        ? `${entry.speed.toFixed(2)} Мбит/с · Cloudflare · 2 МБ`
-        : `Замер скорости недоступен. ${entry.error || entry.status}`;
+      for (const probe of speedProbes) {
+        byId('speed-result').textContent = `Проверяется ${probe.label}…`;
+        record(await measure(probe, 1));
+      }
+      const measured = results.filter(entry => entry.speed).length;
+      byId('speed-result').textContent = `Скорость измерена для ${measured} из ${speedProbes.length} узлов.`;
     }
     byId('status').textContent = 'Проверка завершена.';
   } catch (error) {
@@ -223,14 +252,36 @@ byId('start').addEventListener('click', async () => {
     byId('include-speed').disabled = false;
   }
 });
-const resolverOrigin = 'https://dnsleak.dev';
-async function resolverJson(path) {
-  const response = await fetch(resolverOrigin + path, {
+async function resolverJson(url) {
+  const response = await fetch(url, {
     cache:'no-store', credentials:'omit', referrerPolicy:'no-referrer',
     headers:{Accept:'application/json'}, signal:AbortSignal.timeout(6000),
   });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.json();
+}
+async function resolveNames(hosts) {
+  await Promise.allSettled(hosts.map(host => fetch(`https://${host}/`, {
+    mode:'no-cors', cache:'no-store', credentials:'omit', redirect:'error',
+    referrerPolicy:'no-referrer', signal:AbortSignal.timeout(2500),
+  })));
+}
+async function detectWithBash() {
+  const id = String(crypto.getRandomValues(new Uint32Array(1))[0] % 9000000 + 1000000);
+  await resolveNames(Array.from({length:8}, (_,index) => `${index+1}.${id}.bash.ws`));
+  const report = await resolverJson(`https://bash.ws/dnsleak/test/${id}?json`);
+  const resolvers = Array.isArray(report) ? report.filter(row => row?.type === 'dns' && typeof row.ip === 'string') : [];
+  return new Map(resolvers.map(row => [row.ip, row.asn || row.org || 'Оператор не определён']));
+}
+async function detectWithDnsleak() {
+  const {testId,hostnames} = await resolverJson('https://dnsleak.dev/api/new');
+  if (typeof testId !== 'string' || !Array.isArray(hostnames)) throw new Error('Неожиданный ответ наблюдателя');
+  const hosts = hostnames.filter(host => typeof host === 'string' && /^[a-z0-9-]+\.t\.dnsleak\.dev$/i.test(host)).slice(0, 24);
+  if (!hosts.length) throw new Error('Нет тестовых имён');
+  await resolveNames(hosts);
+  const {resolvers} = await resolverJson('https://dnsleak.dev/api/result/' + encodeURIComponent(testId));
+  const entries = Array.isArray(resolvers) ? resolvers.filter(row => row?.role === 'resolver' && typeof row.ip === 'string') : [];
+  return new Map(entries.map(row => [row.ip, row.operator || row.org || row.hostname || 'Оператор не определён']));
 }
 byId('resolver-start').addEventListener('click', async () => {
   const button = byId('resolver-start');
@@ -242,20 +293,12 @@ byId('resolver-start').addEventListener('click', async () => {
   resolverReport = '';
   const start = performance.now();
   try {
-    const {testId,hostnames} = await resolverJson('/api/new');
-    if (typeof testId !== 'string' || !Array.isArray(hostnames)) throw new Error('Неожиданный ответ наблюдателя');
-    const hosts = hostnames.filter(host => typeof host === 'string' && /^[a-z0-9-]+\.t\.dnsleak\.dev$/i.test(host)).slice(0, 24);
-    if (!hosts.length) throw new Error('Нет тестовых имён');
-    await Promise.allSettled(hosts.map(host => fetch(`https://${host}/`, {
-      mode:'no-cors', cache:'no-store', credentials:'omit', redirect:'error',
-      referrerPolicy:'no-referrer', signal:AbortSignal.timeout(2500),
-    })));
-    const {resolvers,lookups} = await resolverJson('/api/result/' + encodeURIComponent(testId));
-    const seen = new Map();
-    for (const resolver of Array.isArray(resolvers) ? resolvers : []) {
-      if (resolver.role === 'resolver' && typeof resolver.ip === 'string') {
-        seen.set(resolver.ip, resolver.operator || resolver.org || resolver.hostname || 'Оператор не определён');
-      }
+    let source = 'bash.ws';
+    let seen = await detectWithBash().catch(() => new Map());
+    if (!seen.size) {
+      source = 'dnsleak.dev';
+      status.textContent = 'Пробуем резервный DNS-наблюдатель…';
+      seen = await detectWithDnsleak();
     }
     for (const [ip,name] of seen) {
       const row = document.createElement('li');
@@ -263,7 +306,7 @@ byId('resolver-start').addEventListener('click', async () => {
       rows.append(row);
     }
     status.textContent = seen.size
-      ? `Наблюдаемые адреса: ${seen.size} · имён дошло: ${lookups ?? '—'}/${hosts.length} · весь тест: ${Math.round(performance.now()-start)} мс.`
+      ? `Наблюдатель ${source} · адресов: ${seen.size} · весь тест: ${Math.round(performance.now()-start)} мс.`
       : 'Наблюдатель не обнаружил резолвер. Можно повторить проверку на сайте сервиса.';
     resolverReport = [status.textContent, ...Array.from(seen, ([ip,name]) => `${name} · ${ip}`)].join('\n');
   } catch (error) {
@@ -282,7 +325,7 @@ byId('save').addEventListener('click', () => {
     byId('dns-note').textContent,
     byId('node-note').textContent,
     byId('speed-note').textContent,
-    resolverReport ? `Текущий DNS (dnsleak.dev)\n${resolverReport}` : '',
+    resolverReport ? `Текущий DNS\n${resolverReport}` : '',
     '', ...results.map(entry => formatEntry(entry) + '\n'),
   ].join('\n');
   const url = URL.createObjectURL(new Blob(['\ufeff', report], {type:'text/plain;charset=utf-8'}));
