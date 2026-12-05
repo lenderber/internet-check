@@ -2,21 +2,21 @@
 <html lang="ru"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta name="description" content="HTTPS-отклик шести сервисов, замеры скачивания по доступным данным браузера, проверка DNS и отчёт в TXT.">
+<meta name="description" content="Диагностика интернета одним нажатием: HTTPS-отклик, скорость скачивания по доступным данным браузера, текущий и публичные DNS, отчёт в TXT.">
 <title>Диагностика интернета</title>
 <style>
 :root{color-scheme:dark;font:16px/1.55 system-ui,sans-serif;background:#101823;color:#f0f5fa;--muted:#a9bacb;--line:#34475b;--accent:#8af0ce}
 *{box-sizing:border-box}body{margin:0}main{max-width:920px;margin:auto;padding:clamp(24px,6vw,64px) 20px}h1{font-size:clamp(2rem,6vw,3.8rem);line-height:1.04;letter-spacing:-.05em;margin:0 0 16px}h2{font-size:1.25rem;margin:0 0 10px}p{margin:0 0 14px}.muted{color:var(--muted)}header{margin-bottom:28px}.actions{display:flex;flex-wrap:wrap;gap:12px;margin:20px 0 14px}button{font:inherit;font-weight:650;border:1px solid var(--line);border-radius:8px;padding:10px 16px;background:#1a293a;color:inherit;cursor:pointer}button.primary{background:var(--accent);color:#11251f;border-color:transparent}button:disabled{opacity:.5;cursor:default}button:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}progress{width:100%;height:8px;accent-color:var(--accent)}section{background:#152130;border:1px solid var(--line);border-radius:14px;padding:20px;margin-top:16px}.rows{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:10px;margin:0;padding:0;list-style:none}.rows li{border:1px solid var(--line);border-radius:8px;padding:10px 12px}.rows span{display:block;color:var(--muted);font-size:.875rem}.rows .ok{color:var(--accent)}.rows .warn{color:#ffd598}summary{cursor:pointer;font-weight:650}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:28rem;overflow:auto;color:#cbd9e7;font: .85rem/1.6 ui-monospace,monospace;margin-bottom:0}footer{margin-top:20px;font-size:.875rem}
 </style></head>
 <body><main>
-<header><h1>Диагностика интернета</h1><p class="muted">Сравните HTTPS-отклик Cloudflare, GitHub, Госуслуг, Яндекса, YouTube и Rutube. Проверьте публичные DNS и сохраните результаты в TXT.</p>
+<header><h1>Диагностика интернета</h1><p class="muted">Один запуск проверяет HTTPS-отклик, скачивание, текущий и публичные DNS. Результаты можно скачать в TXT.</p>
 <div class="actions"><button id="start" class="primary">Запустить проверку</button><button id="save" disabled>Скачать TXT</button></div>
-<p><label><input id="include-speed" type="checkbox"> Проверить скорость скачивания до каждого узла</label></p>
+<p class="muted">Тест скачивает файл 2 МБ с Cloudflare и делает дополнительные запросы к другим узлам. Для определения DNS он обращается к bash.ws и, при необходимости, dnsleak.dev. Эти сервисы видят публичный IP.</p>
 <p id="status" role="status">Готово к запуску</p><progress id="progress" value="0" aria-label="Ход проверки"></progress></header>
 <section><h2>Вывод</h2><p id="verdict" aria-live="polite">Появится после проверки.</p></section>
 <section><h2>Время отклика</h2><p id="node-note" class="muted">Время HTTPS-отклика указано в миллисекундах. Для сайтов, которые скрывают ответ от сторонних страниц, тест фиксирует факт ответа, даже если его HTTP-статус недоступен. Проверка YouTube и Rutube касается главных страниц.</p><ul class="rows" id="rows" aria-describedby="node-note"></ul></section>
-<section><h2>Скорость скачивания</h2><p id="speed-note" class="muted">Cloudflare отдаёт тестовый файл 2 МБ. GitHub API отдаёт публичный файл, и скорость по размеру распакованного ответа помечается как оценка. Для других сайтов число появится, если браузер раскроет объём и длительность передачи. При скрытых данных доступен отдельный замер HTTPS-отклика.</p><p id="speed-result" role="status">Включите замер перед запуском.</p><ul class="rows" id="speed-rows" aria-describedby="speed-note"></ul></section>
-<section><h2>Текущий DNS</h2><p id="resolver-note" class="muted">По кнопке браузер запрашивает одноразовые имена у bash.ws и, при необходимости, dnsleak.dev. Эти сервисы видят публичный IP и адреса резолверов. Показанный адрес принадлежит резолверу, чей запрос дошёл до сервиса. Адрес в настройках устройства или роутера может отличаться.</p><button id="resolver-start">Определить текущий DNS</button><p id="resolver-status" role="status">Готово к запуску.</p><ul class="rows" id="resolver-rows"></ul><a style="color:var(--accent)" href="https://dnsleak.dev/" target="_blank" rel="noopener noreferrer">Открыть проверку на dnsleak.dev</a><details><summary>Посмотреть настройки DNS на устройстве</summary><p>macOS: <code>scutil --dns</code>. Windows PowerShell: <code>Get-DnsClientServerAddress</code>. Linux с systemd-resolved: <code>resolvectl status</code>. Команды показывают настройки системы. Защищённый DNS браузера можно проверить в его настройках.</p></details></section>
+<section><h2>Скорость скачивания</h2><p id="speed-note" class="muted">Cloudflare отдаёт тестовый файл 2 МБ. GitHub API отдаёт публичный файл, и скорость по размеру распакованного ответа помечается как оценка. Для других сайтов число появится, если браузер раскроет объём и длительность передачи. При скрытых данных доступен отдельный замер HTTPS-отклика.</p><p id="speed-result" role="status">Замер начнётся при запуске проверки.</p><ul class="rows" id="speed-rows" aria-describedby="speed-note"></ul></section>
+<section><h2>Текущий DNS</h2><p id="resolver-note" class="muted">Во время проверки браузер запрашивает одноразовые имена у bash.ws и, при необходимости, dnsleak.dev. Эти сервисы видят публичный IP и адреса резолверов. Показанный адрес принадлежит резолверу, чей запрос дошёл до сервиса. Адрес в настройках устройства или роутера может отличаться.</p><p id="resolver-status" role="status">Готово к запуску.</p><ul class="rows" id="resolver-rows"></ul></section>
 <section><h2>Публичные DNS</h2><p id="dns-note" class="muted">Google (8.8.8.8), Cloudflare, Quad9 и Яндекс получают один и тот же запрос для example.com через DNS-over-HTTPS. Время включает весь HTTPS-запрос.</p><ul class="rows" id="dns-rows" aria-describedby="dns-note"></ul></section>
 <section><details><summary>Журнал запросов и ответов</summary><pre id="log">Здесь появятся результаты запросов.</pre></details></section>
 <footer class="muted">Журнал формируется в этой вкладке. Приложение не отправляет отчёт и не ведёт статистику. Тестовые узлы получают обычные HTTPS-запросы и видят исходный IP. Проверка не видит состояние PPPoE, сетевые маршруты и пакеты ICMP.</footer>
@@ -55,6 +55,7 @@ const byId = id => document.getElementById(id);
 let results = [];
 let started;
 let finished;
+let resolverDone = false;
 let resolverReport = '';
 const cells = new Map();
 for (const probe of [...allProbes, ...speedProbes]) {
@@ -68,7 +69,7 @@ for (const probe of [...allProbes, ...speedProbes]) {
   byId(list).append(row);
   cells.set(probe.id, value);
 }
-byId('progress').max = allProbes.length * rounds;
+byId('progress').max = allProbes.length * rounds + speedProbes.length + 1;
 
 function dnsWireQuestion() {
   // RFC 8484 uses a zero ID and unpadded base64url. This question asks for example.com IN A.
@@ -226,40 +227,45 @@ function record(entry) {
     cell.textContent = `${ok}/${total} ${label}${ok ? ` · медиана ${median} мс` : ''}`;
     cell.className = ok === total ? 'ok' : 'warn';
   }
-  byId('progress').value = results.length;
-  byId('status').textContent = `Выполнено ${results.length} из ${byId('progress').max}`;
+  updateProgress();
   byId('log').textContent = results.map(formatEntry).join('\n\n');
 }
+function updateProgress() {
+  const completed = results.length + Number(resolverDone);
+  byId('progress').value = completed;
+  byId('status').textContent = `Выполнено ${completed} из ${byId('progress').max}`;
+}
 byId('start').addEventListener('click', async () => {
-  const includeSpeed = byId('include-speed').checked;
-  byId('include-speed').disabled = true;
   byId('start').disabled = true;
   byId('save').disabled = true;
   byId('progress').value = 0;
-  byId('progress').max = allProbes.length * rounds + (includeSpeed ? speedProbes.length : 0);
-  byId('speed-result').textContent = includeSpeed ? 'Ожидает окончания проверки отклика…' : 'Замер скорости не выбран.';
+  byId('speed-result').textContent = 'Ожидает окончания проверки отклика и DNS…';
   byId('status').textContent = 'Выполняется проверка…';
   byId('verdict').textContent = 'Выполняется проверка…';
   byId('log').textContent = '';
-  for (const [id,cell] of cells) {
-    cell.textContent = !includeSpeed && id.startsWith('speed-') ? 'Замер не выбран' : 'Ожидает проверки…';
+  for (const cell of cells.values()) {
+    cell.textContent = 'Ожидает проверки…';
     cell.className = '';
   }
   results = [];
   started = new Date();
+  resolverDone = false;
+  const resolverTask = checkCurrentResolver().finally(() => {
+    resolverDone = true;
+    updateProgress();
+  });
   try {
     for (let attempt = 1; attempt <= rounds; attempt++) {
       await Promise.all(allProbes.map(async probe => record(await measure(probe, attempt))));
     }
     byId('verdict').textContent = diagnosis();
-    if (includeSpeed) {
-      for (const probe of speedProbes) {
-        byId('speed-result').textContent = `Проверяется ${probe.label}…`;
-        record(await measure(probe, 1));
-      }
-      const measured = results.filter(entry => entry.speed).length;
-      byId('speed-result').textContent = `Скорость измерена для ${measured} из ${speedProbes.length} узлов.`;
+    await resolverTask;
+    for (const probe of speedProbes) {
+      byId('speed-result').textContent = `Проверяется ${probe.label}…`;
+      record(await measure(probe, 1));
     }
+    const measured = results.filter(entry => entry.speed).length;
+    byId('speed-result').textContent = `Скорость измерена для ${measured} из ${speedProbes.length} узлов.`;
     byId('status').textContent = 'Проверка завершена.';
   } catch (error) {
     byId('status').textContent = 'Проверка прервана. Можно скачать частичный журнал.';
@@ -268,7 +274,6 @@ byId('start').addEventListener('click', async () => {
     finished = new Date();
     byId('save').disabled = !results.length;
     byId('start').disabled = false;
-    byId('include-speed').disabled = false;
   }
 });
 async function resolverJson(url) {
@@ -302,11 +307,9 @@ async function detectWithDnsleak() {
   const entries = Array.isArray(resolvers) ? resolvers.filter(row => row?.role === 'resolver' && typeof row.ip === 'string') : [];
   return new Map(entries.map(row => [row.ip, row.operator || row.org || row.hostname || 'Оператор не определён']));
 }
-byId('resolver-start').addEventListener('click', async () => {
-  const button = byId('resolver-start');
+async function checkCurrentResolver() {
   const status = byId('resolver-status');
   const rows = byId('resolver-rows');
-  button.disabled = true;
   status.textContent = 'Определяем резолверы…';
   rows.replaceChildren();
   resolverReport = '';
@@ -326,15 +329,13 @@ byId('resolver-start').addEventListener('click', async () => {
     }
     status.textContent = seen.size
       ? `Наблюдатель ${source} · адресов: ${seen.size} · весь тест: ${Math.round(performance.now()-start)} мс.`
-      : 'Наблюдатель не обнаружил резолвер. Можно повторить проверку на сайте сервиса.';
+      : 'Наблюдатель не обнаружил резолвер.';
     resolverReport = [status.textContent, ...Array.from(seen, ([ip,name]) => `${name} · ${ip}`)].join('\n');
   } catch (error) {
-    status.textContent = `Определение из этой вкладки недоступно (${error.message}). Попробуйте открыть проверку на сайте сервиса.`;
+    status.textContent = `Текущий DNS определить не удалось (${error.message}).`;
     resolverReport = status.textContent;
-  } finally {
-    button.disabled = false;
   }
-});
+}
 byId('save').addEventListener('click', () => {
   const report = [
     'ДИАГНОСТИКА ИНТЕРНЕТА', `Начало: ${started.toISOString()}`, `Конец: ${finished.toISOString()}`,
