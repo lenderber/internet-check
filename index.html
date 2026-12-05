@@ -2,19 +2,22 @@
 <html lang="ru"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta name="description" content="Проверка HTTPS-доступности Cloudflare и GitHub, запросы к Google DNS, Cloudflare DNS, Quad9 и Яндекс DNS, выгрузка отчёта в TXT.">
+<meta name="description" content="Проверка Cloudflare, GitHub, Госуслуг, Яндекса, YouTube и Rutube, публичных DNS и скорости скачивания с Cloudflare. Отчёт в TXT.">
 <title>Диагностика интернета</title>
 <style>
 :root{color-scheme:dark;font:16px/1.55 system-ui,sans-serif;background:#101823;color:#f0f5fa;--muted:#a9bacb;--line:#34475b;--accent:#8af0ce}
 *{box-sizing:border-box}body{margin:0}main{max-width:920px;margin:auto;padding:clamp(24px,6vw,64px) 20px}h1{font-size:clamp(2rem,6vw,3.8rem);line-height:1.04;letter-spacing:-.05em;margin:0 0 16px}h2{font-size:1.25rem;margin:0 0 10px}p{margin:0 0 14px}.muted{color:var(--muted)}header{margin-bottom:28px}.actions{display:flex;flex-wrap:wrap;gap:12px;margin:20px 0 14px}button{font:inherit;font-weight:650;border:1px solid var(--line);border-radius:8px;padding:10px 16px;background:#1a293a;color:inherit;cursor:pointer}button.primary{background:var(--accent);color:#11251f;border-color:transparent}button:disabled{opacity:.5;cursor:default}button:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}progress{width:100%;height:8px;accent-color:var(--accent)}section{background:#152130;border:1px solid var(--line);border-radius:14px;padding:20px;margin-top:16px}.rows{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:10px;margin:0;padding:0;list-style:none}.rows li{border:1px solid var(--line);border-radius:8px;padding:10px 12px}.rows span{display:block;color:var(--muted);font-size:.875rem}.rows .ok{color:var(--accent)}.rows .warn{color:#ffd598}summary{cursor:pointer;font-weight:650}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:28rem;overflow:auto;color:#cbd9e7;font: .85rem/1.6 ui-monospace,monospace;margin-bottom:0}footer{margin-top:20px;font-size:.875rem}
 </style></head>
 <body><main>
-<header><h1>Диагностика интернета</h1><p class="muted">Проверьте HTTPS-доступность Cloudflare и GitHub и получите ответы публичных DNS. Скачайте TXT-отчёт, чтобы сравнить результаты в обычный день и во время сбоя.</p>
+<header><h1>Диагностика интернета</h1><p class="muted">Сравните HTTPS-отклик Cloudflare, GitHub, Госуслуг, Яндекса, YouTube и Rutube. Проверьте публичные DNS и сохраните результаты в TXT.</p>
 <div class="actions"><button id="start" class="primary">Запустить проверку</button><button id="save" disabled>Скачать TXT</button></div>
+<p><label><input id="include-speed" type="checkbox"> Измерить скорость скачивания с Cloudflare (2 МБ)</label></p>
 <p id="status" role="status">Готово к запуску</p><progress id="progress" value="0" aria-label="Ход проверки"></progress></header>
 <section><h2>Вывод</h2><p id="verdict" aria-live="polite">Появится после проверки.</p></section>
-<section><h2>Тестовые узлы</h2><ul class="rows" id="rows"></ul></section>
-<section><h2>DNS</h2><p id="dns-note" class="muted">Google (8.8.8.8), Cloudflare, Quad9 и Яндекс получают один и тот же запрос для example.com через DNS-over-HTTPS. Время включает весь HTTPS-запрос. Настроенный на устройстве или в браузере DNS в этом тесте не проверяется.</p><ul class="rows" id="dns-rows" aria-describedby="dns-note"></ul></section>
+<section><h2>Время отклика</h2><p id="node-note" class="muted">Время HTTPS-отклика указано в миллисекундах. Для сайтов, которые скрывают ответ от сторонних страниц, тест фиксирует факт ответа, даже если его HTTP-статус недоступен. Проверка YouTube и Rutube касается главных страниц.</p><ul class="rows" id="rows" aria-describedby="node-note"></ul></section>
+<section><h2>Скорость скачивания</h2><p id="speed-result" role="status">Дополнительный тест с Cloudflare.</p><p id="speed-note" class="muted">Cloudflare предоставляет файл известного размера. Для остальных узлов в этом тесте доступно время отклика. Скорость до Cloudflare оценивается по всему запросу и зависит от маршрута до этого сервера.</p></section>
+<section><h2>Текущий DNS</h2><p id="resolver-note" class="muted">По кнопке браузер запрашивает одноразовые имена у dnsleak.dev. Сервис видит публичный IP и адреса резолверов, которые дошли до его DNS-сервера, и хранит результат до 10 минут. Адрес, заданный в настройках устройства или роутера, может отличаться.</p><button id="resolver-start">Определить текущий DNS</button><p id="resolver-status" role="status">Готово к запуску.</p><ul class="rows" id="resolver-rows"></ul><a href="https://dnsleak.dev/" target="_blank" rel="noopener noreferrer">Открыть проверку на dnsleak.dev</a></section>
+<section><h2>Публичные DNS</h2><p id="dns-note" class="muted">Google (8.8.8.8), Cloudflare, Quad9 и Яндекс получают один и тот же запрос для example.com через DNS-over-HTTPS. Время включает весь HTTPS-запрос.</p><ul class="rows" id="dns-rows" aria-describedby="dns-note"></ul></section>
 <section><details><summary>Журнал запросов и ответов</summary><pre id="log">Здесь появятся результаты запросов.</pre></details></section>
 <footer class="muted">Журнал формируется в этой вкладке. Приложение не отправляет отчёт и не ведёт статистику. Тестовые узлы получают обычные HTTPS-запросы и видят исходный IP. Проверка не видит состояние PPPoE, сетевые маршруты и пакеты ICMP.</footer>
 </main>
@@ -22,6 +25,10 @@
 const probes = [
   {id:'cf', label:'Cloudflare', url:'https://speed.cloudflare.com/__down?bytes=0'},
   {id:'gh', label:'GitHub', url:'https://api.github.com/zen', body:'text'},
+  {id:'gosuslugi', label:'Госуслуги', url:'https://www.gosuslugi.ru/', opaque:true},
+  {id:'ya', label:'Яндекс', url:'https://ya.ru/', opaque:true},
+  {id:'youtube', label:'YouTube', url:'https://www.youtube.com/', opaque:true},
+  {id:'rutube', label:'Rutube', url:'https://rutube.ru/', opaque:true},
 ];
 const dnsProbes = [
   {id:'dns-google', label:'Google DNS · 8.8.8.8', url:'https://dns.google/resolve?name=example.com&type=A', body:'dns'},
@@ -32,10 +39,13 @@ const dnsProbes = [
 const allProbes = [...probes, ...dnsProbes];
 const rounds = 3;
 const deadline = 4500;
+const downloadBytes = 2000000;
+const downloadProbe = {id:'speed', label:'Cloudflare · скачивание', url:`https://speed.cloudflare.com/__down?bytes=${downloadBytes}`, body:'download'};
 const byId = id => document.getElementById(id);
 let results = [];
 let started;
 let finished;
+let resolverReport = '';
 const cells = new Map();
 for (const probe of allProbes) {
   const row = document.createElement('li');
@@ -66,12 +76,13 @@ async function measure(probe, attempt) {
   const controller = new AbortController();
   const time = new Date();
   const start = performance.now();
-  const timer = setTimeout(() => controller.abort(), deadline);
+  const timeout = probe.body === 'download' ? 12000 : deadline;
+  const timer = setTimeout(() => controller.abort(), timeout);
   const entry = {id:probe.id, label:probe.label, attempt, url:url.href, time, ok:false, headers:[]};
   try {
     const response = await fetch(url, {
       mode:probe.opaque ? 'no-cors' : 'cors', credentials:'omit', cache:'no-store',
-      redirect:'error', referrerPolicy:'no-referrer', signal:controller.signal,
+      redirect:probe.opaque ? 'follow' : 'error', referrerPolicy:'no-referrer', signal:controller.signal,
       headers:probe.accept ? {Accept:probe.accept} : undefined,
     });
     if (response.type === 'opaque') {
@@ -85,7 +96,13 @@ async function measure(probe, attempt) {
         return entry;
       }
     }
-    if (probe.body === 'dns') {
+    if (probe.body === 'download') {
+      const {byteLength} = await response.arrayBuffer();
+      entry.ok = byteLength === downloadBytes;
+      entry.body = `Получено байт: ${byteLength}`;
+      if (!entry.ok) entry.error = `Ожидалось байт: ${downloadBytes}`;
+      else entry.speed = byteLength * 8 / Math.max(1, performance.now() - start) / 1000;
+    } else if (probe.body === 'dns') {
       const answer = await response.json();
       entry.body = JSON.stringify(answer, null, 2);
       entry.ok = answer.Status === 0 && answer.Answer?.some(record => record.type === 1) === true;
@@ -110,7 +127,7 @@ async function measure(probe, attempt) {
     }
   } catch (error) {
     entry.error = controller.signal.aborted
-      ? `Тайм-аут ${deadline} мс`
+      ? `Тайм-аут ${timeout} мс`
       : `${error.name}: ${error.message}. Возможны проблемы с сетью, DNS, TLS или ограничениями браузера.`;
   } finally {
     clearTimeout(timer);
@@ -135,7 +152,7 @@ function diagnosis() {
   if (nodes.some(node => node.ok === rounds) && nodes.some(node => node.ok < rounds)) {
     messages.push('Доступность узлов различается. Возможны сбой отдельного сервиса, проблема на пути до него или ограничения браузера.');
   } else if (nodes.every(node => node.ok === rounds)) {
-    messages.push('Оба контрольных узла ответили во всех попытках.');
+    messages.push('Все контрольные узлы дали ответы во всех попытках. Для части узлов HTTP-статус скрыт браузером.');
   } else {
     messages.push('Часть контрольных запросов не завершилась успешно. Смотрите журнал для сравнения узлов и попыток.');
   }
@@ -143,11 +160,12 @@ function diagnosis() {
 }
 function formatEntry(entry) {
   return [
-    `[${entry.time.toISOString()}] ${entry.label} · попытка ${entry.attempt}/${rounds}`,
+    `[${entry.time.toISOString()}] ${entry.label} · попытка ${entry.attempt}/${entry.id === 'speed' ? 1 : rounds}`,
     `GET ${entry.url}`,
     `Результат: ${entry.status || 'ответ не получен'} · ${entry.ms} мс`,
     ...entry.headers.map(([key,value]) => `  ${key}: ${value}`),
     entry.body ? `Тело ответа: ${entry.body}` : '',
+    entry.speed ? `Скорость скачивания: ${entry.speed.toFixed(2)} Мбит/с` : '',
     entry.error || '',
   ].filter(Boolean).join('\n');
 }
@@ -155,16 +173,23 @@ function record(entry) {
   results.push(entry);
   const {ok,total,median} = stats(entry.id);
   const cell = cells.get(entry.id);
-  cell.textContent = `${ok}/${total} успешно${ok ? ` · медиана ${median} мс` : ''}`;
-  cell.className = ok === total ? 'ok' : 'warn';
+  if (cell) {
+    const label = probes.some(probe => probe.id === entry.id && probe.opaque) ? 'ответов' : 'успешно';
+    cell.textContent = `${ok}/${total} ${label}${ok ? ` · медиана ${median} мс` : ''}`;
+    cell.className = ok === total ? 'ok' : 'warn';
+  }
   byId('progress').value = results.length;
   byId('status').textContent = `Выполнено ${results.length} из ${byId('progress').max}`;
   byId('log').textContent = results.map(formatEntry).join('\n\n');
 }
 byId('start').addEventListener('click', async () => {
+  const includeSpeed = byId('include-speed').checked;
+  byId('include-speed').disabled = true;
   byId('start').disabled = true;
   byId('save').disabled = true;
   byId('progress').value = 0;
+  byId('progress').max = allProbes.length * rounds + Number(includeSpeed);
+  byId('speed-result').textContent = includeSpeed ? 'Ожидает окончания проверки отклика…' : 'Замер скорости не выбран.';
   byId('status').textContent = 'Выполняется проверка…';
   byId('verdict').textContent = 'Выполняется проверка…';
   byId('log').textContent = '';
@@ -179,6 +204,14 @@ byId('start').addEventListener('click', async () => {
       await Promise.all(allProbes.map(async probe => record(await measure(probe, attempt))));
     }
     byId('verdict').textContent = diagnosis();
+    if (includeSpeed) {
+      byId('speed-result').textContent = 'Скачиваем 2 МБ с Cloudflare…';
+      const entry = await measure(downloadProbe, 1);
+      record(entry);
+      byId('speed-result').textContent = entry.ok
+        ? `${entry.speed.toFixed(2)} Мбит/с · Cloudflare · 2 МБ`
+        : `Замер скорости недоступен. ${entry.error || entry.status}`;
+    }
     byId('status').textContent = 'Проверка завершена.';
   } catch (error) {
     byId('status').textContent = 'Проверка прервана. Можно скачать частичный журнал.';
@@ -187,6 +220,57 @@ byId('start').addEventListener('click', async () => {
     finished = new Date();
     byId('save').disabled = !results.length;
     byId('start').disabled = false;
+    byId('include-speed').disabled = false;
+  }
+});
+const resolverOrigin = 'https://dnsleak.dev';
+async function resolverJson(path) {
+  const response = await fetch(resolverOrigin + path, {
+    cache:'no-store', credentials:'omit', referrerPolicy:'no-referrer',
+    headers:{Accept:'application/json'}, signal:AbortSignal.timeout(6000),
+  });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return response.json();
+}
+byId('resolver-start').addEventListener('click', async () => {
+  const button = byId('resolver-start');
+  const status = byId('resolver-status');
+  const rows = byId('resolver-rows');
+  button.disabled = true;
+  status.textContent = 'Определяем резолверы…';
+  rows.replaceChildren();
+  resolverReport = '';
+  const start = performance.now();
+  try {
+    const {testId,hostnames} = await resolverJson('/api/new');
+    if (typeof testId !== 'string' || !Array.isArray(hostnames)) throw new Error('Неожиданный ответ наблюдателя');
+    const hosts = hostnames.filter(host => typeof host === 'string' && /^[a-z0-9-]+\.t\.dnsleak\.dev$/i.test(host)).slice(0, 24);
+    if (!hosts.length) throw new Error('Нет тестовых имён');
+    await Promise.allSettled(hosts.map(host => fetch(`https://${host}/`, {
+      mode:'no-cors', cache:'no-store', credentials:'omit', redirect:'error',
+      referrerPolicy:'no-referrer', signal:AbortSignal.timeout(2500),
+    })));
+    const {resolvers,lookups} = await resolverJson('/api/result/' + encodeURIComponent(testId));
+    const seen = new Map();
+    for (const resolver of Array.isArray(resolvers) ? resolvers : []) {
+      if (resolver.role === 'resolver' && typeof resolver.ip === 'string') {
+        seen.set(resolver.ip, resolver.operator || resolver.org || resolver.hostname || 'Оператор не определён');
+      }
+    }
+    for (const [ip,name] of seen) {
+      const row = document.createElement('li');
+      row.textContent = `${name} · ${ip}`;
+      rows.append(row);
+    }
+    status.textContent = seen.size
+      ? `Наблюдаемые адреса: ${seen.size} · имён дошло: ${lookups ?? '—'}/${hosts.length} · весь тест: ${Math.round(performance.now()-start)} мс.`
+      : 'Наблюдатель не обнаружил резолвер. Можно повторить проверку на сайте сервиса.';
+    resolverReport = [status.textContent, ...Array.from(seen, ([ip,name]) => `${name} · ${ip}`)].join('\n');
+  } catch (error) {
+    status.textContent = `Определение из этой вкладки недоступно (${error.message}). Попробуйте открыть проверку на сайте сервиса.`;
+    resolverReport = status.textContent;
+  } finally {
+    button.disabled = false;
   }
 });
 byId('save').addEventListener('click', () => {
@@ -196,6 +280,9 @@ byId('save').addEventListener('click', () => {
     '', byId('verdict').textContent, '',
     'Время запроса включает работу браузера и HTTPS. Это не ICMP ping. В журнале только доступные браузеру данные.',
     byId('dns-note').textContent,
+    byId('node-note').textContent,
+    byId('speed-note').textContent,
+    resolverReport ? `Текущий DNS (dnsleak.dev)\n${resolverReport}` : '',
     '', ...results.map(entry => formatEntry(entry) + '\n'),
   ].join('\n');
   const url = URL.createObjectURL(new Blob(['\ufeff', report], {type:'text/plain;charset=utf-8'}));
