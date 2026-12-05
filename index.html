@@ -30,6 +30,7 @@ const dnsProbes = [
   {id:'dns-google', label:'Google · 8.8.8.8', url:'https://dns.google/resolve?name=example.com&type=A', body:'dns'},
   {id:'dns-cf', label:'Cloudflare · 1.1.1.1', url:'https://cloudflare-dns.com/dns-query?name=example.com&type=A', body:'dns', accept:'application/dns-json'},
   {id:'dns-quad9', label:'Quad9 · 9.9.9.9', url:'https://dns.quad9.net/dns-query', body:'dns-wire', accept:'application/dns-message'},
+  {id:'dns-yandex', label:'Яндекс DNS · 77.88.8.8', url:'https://common.dot.dns.yandex.net/dns-query', body:'dns-wire', accept:'application/dns-message'},
 ];
 const allProbes = [...probes, ...dnsProbes];
 const rounds = 3;
