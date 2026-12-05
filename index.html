@@ -21,10 +21,8 @@
 const probes = [
   {id:'cf', label:'Cloudflare', url:'https://speed.cloudflare.com/__down?bytes=0'},
   {id:'gh', label:'GitHub', url:'https://api.github.com/zen', body:'text'},
-  {id:'google', label:'Google', url:'https://www.gstatic.com/generate_204', opaque:true},
 ];
 const dnsProbes = [
-  {id:'dns-google', label:'Google · 8.8.8.8', url:'https://dns.google/resolve?name=example.com&type=A', body:'dns'},
   {id:'dns-cf', label:'Cloudflare · 1.1.1.1', url:'https://cloudflare-dns.com/dns-query?name=example.com&type=A', body:'dns', accept:'application/dns-json'},
   {id:'dns-quad9', label:'Quad9 · 9.9.9.9', url:'https://dns.quad9.net/dns-query', body:'dns-wire', accept:'application/dns-message'},
   {id:'dns-yandex', label:'Яндекс DNS · 77.88.8.8', url:'https://common.dot.dns.yandex.net/dns-query', body:'dns-wire', accept:'application/dns-message'},
@@ -128,14 +126,14 @@ function stats(id) {
 }
 function diagnosis() {
   const messages = [];
-  const nodes = ['cf','gh','google'].map(stats);
+  const nodes = probes.map(probe => stats(probe.id));
   if (!results.some(result => result.ok)) {
     return 'Ни один узел не подтвердил доступность. Возможен общий сбой подключения или ограничение запросов в браузере. Источник пока не определён.';
   }
   if (nodes.some(node => node.ok === rounds) && nodes.some(node => node.ok < rounds)) {
     messages.push('Доступность узлов различается. Возможны сбой отдельного сервиса, проблема на пути до него или ограничения браузера.');
   } else if (nodes.every(node => node.ok === rounds)) {
-    messages.push('Все три контрольных узла ответили во всех попытках.');
+    messages.push('Оба контрольных узла ответили во всех попытках.');
   } else {
     messages.push('Часть контрольных запросов не завершилась успешно. Смотрите журнал для сравнения узлов и попыток.');
   }
@@ -155,8 +153,7 @@ function record(entry) {
   results.push(entry);
   const {ok,total,median} = stats(entry.id);
   const cell = cells.get(entry.id);
-  const countLabel = entry.id === 'google' ? 'ответов¹' : 'успешно';
-  cell.textContent = `${ok}/${total} ${countLabel}${ok ? ` · медиана ${median} мс` : ''}`;
+  cell.textContent = `${ok}/${total} успешно${ok ? ` · медиана ${median} мс` : ''}`;
   cell.className = ok === total ? 'ok' : 'warn';
   byId('progress').value = results.length;
   byId('status').textContent = `Выполнено ${results.length} из ${byId('progress').max}`;
@@ -180,7 +177,7 @@ byId('start').addEventListener('click', async () => {
       await Promise.all(allProbes.map(async probe => record(await measure(probe, attempt))));
     }
     byId('verdict').textContent = diagnosis();
-    byId('status').textContent = 'Проверка завершена. ¹ HTTP-статус контрольного узла Google скрыт браузером.';
+    byId('status').textContent = 'Проверка завершена.';
   } catch (error) {
     byId('status').textContent = 'Проверка прервана. Можно скачать частичный журнал.';
     byId('verdict').textContent = error.message;
